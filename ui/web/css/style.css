@@ -261,8 +261,9 @@ body {
     font-weight: 600;
 }
 
+.charts-panel { display: flex; flex-direction: column; gap: 6px; }
 .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.chart-card {
+.chart-card, .chart-box {
     background: var(--bg-elevated);
     border-radius: 8px;
     padding: 12px;

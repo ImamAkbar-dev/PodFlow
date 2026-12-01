@@ -12,7 +12,7 @@
 
 const HISTORY = 60;          // titik (= 60 detik)
 const POLL_MS = 1000;
-const COLORS = ["#2563eb", "#16a34a", "#dc2626", "#d97706"];
+const COLORS = ["#38bdf8", "#1ed760", "#f87171", "#fbbf24"];
 
 const hist = {
   clients: [], streaming: [], ws_sessions: [],
@@ -34,7 +34,11 @@ export function pushBufferLevel(ms) { lastBuffer = ms; }
 function drawChart(canvas, series, opts = {}) {
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (canvas.width !== w * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+  if (w <= 0 || h <= 0) return;
+  if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+  }
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
@@ -73,12 +77,12 @@ function drawChart(canvas, series, opts = {}) {
 function panel(parent, title, legend) {
   const box = document.createElement("div");
   box.className = "chart-box";
-  box.style.cssText = "flex:1 1 280px;min-width:260px;padding:8px";
+  box.style.cssText = "flex:1 1 250px;min-width:220px;padding:12px";
   const head = document.createElement("div");
-  head.style.cssText = "font:600 13px system-ui;margin-bottom:2px";
+  head.style.cssText = "font:600 13px system-ui;color:#ffffff;margin-bottom:4px";
   head.textContent = title;
   const lg = document.createElement("div");
-  lg.style.cssText = "font:11px system-ui;display:flex;gap:10px;margin-bottom:4px";
+  lg.style.cssText = "font:11px system-ui;color:#b3b3b3;display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px";
   legend.forEach((name, i) => {
     const s = document.createElement("span");
     s.innerHTML = `<b style="color:${COLORS[i]}">&#9632;</b> ${name}`;
@@ -95,12 +99,12 @@ function panel(parent, title, legend) {
 export function initCharts(container) {
   container.innerHTML = "";
   const note = document.createElement("div");
-  note.style.cssText = "font:12px system-ui;color:#b45309;margin-bottom:6px";
+  note.style.cssText = "font:12px system-ui;color:#fbbf24;margin-bottom:6px";
   note.textContent = "Peraga, bukan data benchmark. Benchmark resmi: klien C dan load_test.py.";
   const row = document.createElement("div");
-  row.style.cssText = "display:flex;flex-wrap:wrap;gap:8px";
+  row.style.cssText = "display:flex;flex-wrap:wrap;gap:10px";
   const status = document.createElement("div");
-  status.style.cssText = "font:12px system-ui;margin-top:6px;color:#6b7280";
+  status.style.cssText = "font:12px system-ui;margin-top:6px;color:#b3b3b3";
   container.append(note, row, status);
 
   const cv = {

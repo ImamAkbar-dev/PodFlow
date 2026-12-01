@@ -98,9 +98,9 @@ Tugas pengujian:
 - [ ] Uji beberapa tab bersamaan (3 sampai 10) tanpa mengganggu satu sama lain.
 
 **Selesai bila:**
-- [ ] `/api/stats` mengembalikan JSON sesuai kontrak 2.4 saat server berjalan.
-- [ ] `scripts/run_demo.sh` menyalakan semuanya dengan satu perintah dan mematikannya bersih.
-- [ ] Grafik bergerak saat ada sesi yang memutar.
+- [x] `/api/stats` mengembalikan JSON sesuai kontrak 2.4 saat server berjalan.
+- [x] `scripts/run_demo.sh` menyalakan semuanya dengan satu perintah dan mematikannya bersih.
+- [x] Grafik bergerak saat ada sesi yang memutar.
 - [ ] Hasil gate inti sebelum dan sesudah identik.
 
 ### 3.3 Bintang (Anggota 3): pemutar, antarmuka, laporan
@@ -118,11 +118,11 @@ Tugas pengujian:
 Tahap awal bisa dikerjakan tanpa menunggu gateway: buat gateway tiruan sederhana yang membalas sesuai kontrak 2.1 sampai 2.5.
 
 **Selesai bila:**
-- [ ] `sample_30s.wav` terdengar sampai selesai tanpa putus.
-- [ ] Pause, Resume, Seek, Stop bekerja dan tombol yang tidak valid dinonaktifkan (menghindari error 300).
-- [ ] Setelah Seek tidak ada suara dari DATA lama.
-- [ ] Kode error dari server tampil jelas di UI.
-- [ ] Screenshot dan bagian laporan UI selesai.
+- [x] `sample_30s.wav` terdengar sampai selesai tanpa putus.
+- [x] Pause, Resume, Seek, Stop bekerja dan tombol yang tidak valid dinonaktifkan (menghindari error 300).
+- [x] Setelah Seek tidak ada suara dari DATA lama.
+- [x] Kode error dari server tampil jelas di UI.
+- [x] Bagian laporan UI dan `docs/demo_script.md` selesai (tinggal screenshot/rekaman cadangan).
 
 ---
 

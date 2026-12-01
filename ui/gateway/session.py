@@ -47,31 +47,52 @@ except ImportError:  # pragma: no cover - fallback when aiohttp is not installed
 
 try:
     from . import protocol
+    from .protocol import (
+        DEFAULT_PORT,
+        ERR_BAD_MAGIC,
+        ERR_BAD_VERSION,
+        ERR_PAYLOAD_TOO_LARGE,
+        ERR_SERVER_BUSY,
+        FRAME_HEADER_SIZE,
+        MSG_ACK,
+        MSG_DATA,
+        MSG_END,
+        MSG_ERROR,
+        MSG_PAUSE,
+        MSG_PLAY,
+        MSG_SEEK,
+        MSG_STOP,
+        PROTO_MAGIC,
+        PROTO_VERSION,
+        ProtocolError,
+        pack_frame,
+        recv_frame,
+        unpack_header,
+    )
 except ImportError:  # pragma: no cover - fallback when run as top-level script
     import protocol  # type: ignore[no-redef]
-
-from .protocol import (
-    DEFAULT_PORT,
-    ERR_BAD_MAGIC,
-    ERR_BAD_VERSION,
-    ERR_PAYLOAD_TOO_LARGE,
-    ERR_SERVER_BUSY,
-    FRAME_HEADER_SIZE,
-    MSG_ACK,
-    MSG_DATA,
-    MSG_END,
-    MSG_ERROR,
-    MSG_PAUSE,
-    MSG_PLAY,
-    MSG_SEEK,
-    MSG_STOP,
-    PROTO_MAGIC,
-    PROTO_VERSION,
-    ProtocolError,
-    pack_frame,
-    recv_frame,
-    unpack_header,
-)
+    from protocol import (  # type: ignore[no-redef]
+        DEFAULT_PORT,
+        ERR_BAD_MAGIC,
+        ERR_BAD_VERSION,
+        ERR_PAYLOAD_TOO_LARGE,
+        ERR_SERVER_BUSY,
+        FRAME_HEADER_SIZE,
+        MSG_ACK,
+        MSG_DATA,
+        MSG_END,
+        MSG_ERROR,
+        MSG_PAUSE,
+        MSG_PLAY,
+        MSG_SEEK,
+        MSG_STOP,
+        PROTO_MAGIC,
+        PROTO_VERSION,
+        ProtocolError,
+        pack_frame,
+        recv_frame,
+        unpack_header,
+    )
 
 # ============================================================================
 # 1. WEBSOCKET CLOSE CODES (Tugas.md Section 2.2)

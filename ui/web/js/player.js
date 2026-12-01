@@ -18,6 +18,7 @@ export class WebAudioStreamPlayer {
 
         this.ctx = null;
         this.state = PLAYER_STATE.IDLE;
+        this.prevState = PLAYER_STATE.IDLE;
         this.awaitingAck = false; // Stale-DATA gate after PAUSE/SEEK/STOP
 
         this.currentChunk = 1;
@@ -54,6 +55,7 @@ export class WebAudioStreamPlayer {
     startNewTrack(knownTotalChunks = 0) {
         this.ensureContext();
         this.flushAudioQueue();
+        this.prevState = this.state;
         this.totalChunks = knownTotalChunks || 0;
         this.currentChunk = 1;
         this.streamEnded = false;
@@ -66,6 +68,7 @@ export class WebAudioStreamPlayer {
     }
 
     markAwaitingAck(targetState = null) {
+        this.prevState = this.state;
         this.awaitingAck = true;
         this.flushAudioQueue();
         if (targetState) {
@@ -80,7 +83,22 @@ export class WebAudioStreamPlayer {
             if (ackParam > 0) {
                 this.currentChunk = ackParam;
             }
+            this.emitProgress();
+        } else if (this.state === PLAYER_STATE.PAUSED) {
+            if (ackParam > 0) {
+                this.currentChunk = ackParam;
+            }
+            this.emitProgress();
         }
+    }
+
+    revertFailedCommand() {
+        this.awaitingAck = false;
+        if (this.prevState && this.prevState !== this.state) {
+            this.setState(this.prevState);
+        }
+        this.emitProgress();
+        this.emitStats();
     }
 
     flushAudioQueue() {

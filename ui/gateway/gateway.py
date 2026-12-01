@@ -26,9 +26,10 @@ WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 # Handler
 # --------------------------------------------------------------------------
 async def handle_ws(request):
-    # Import di sini supaya gateway tetap bisa hidup (statis + stats) selama
-    # session.py milik Imam belum selesai.
-    from session import Session
+    try:
+        from .session import Session
+    except ImportError:
+        from session import Session
 
     cfg = request.app["cfg"]
     ws = web.WebSocketResponse(heartbeat=20, max_msg_size=70 * 1024)
@@ -54,7 +55,10 @@ async def handle_ws(request):
 async def handle_catalog(request):
     cfg = request.app["cfg"]
     try:
-        from catalog import fetch_catalog   # milik Imam (async)
+        try:
+            from .catalog import fetch_catalog
+        except ImportError:
+            from catalog import fetch_catalog
         data = await fetch_catalog(cfg.server_host, cfg.server_port)
     except Exception as exc:
         log.warning("catalog gagal: %s", exc)
