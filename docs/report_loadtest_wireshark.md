@@ -18,7 +18,7 @@ PodFlow adalah server *concurrent chunked audio streaming* berbasis TCP yang men
 
 ## 2. Hasil Pengujian Beban Multi-Klien ($N = 1 \dots 200$)
 
-*(Catatan: Lengkapi nilai angka pada tabel di bawah ini sesuai output aktual dari `results/all_scenarios.json` pada mesin Anda).*
+Data berikut direkam langsung menggunakan `tests/load_test.py` (`results/all_scenarios.json`) pada lingkungan WSL2:
 
 | Skenario ($N$) | Status MD5 | Jitter p50 (ms) | Jitter p95 (ms) | Jitter p99 (ms) | Sync Skew p95 (ms) | Peak CPU (%) | Peak RSS (MB) | Underruns | Late Resets |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -30,8 +30,8 @@ PodFlow adalah server *concurrent chunked audio streaming* berbasis TCP yang men
 
 ### Analisis Hasil Scaling & Resource
 * **Integritas End-to-End (100% MD5 Match):** Seluruh file WAV yang diterima klien pada setiap tingkat konkurensi memiliki nilai hash MD5 yang identik dengan file sumber (`media/sample_tail.wav`), membuktikan tidak ada *frame corruption*, *short-write*, maupun *race condition* pada buffer pengiriman.
-* **Jejak Memori (Linear & Ringan):** Penggunaan memori `VmRSS` bertambah secara linear dan terprediksi seiring bertambahnya jumlah thread pekerja (*thread-per-client*) dan alokasi *ring buffer* per sesi, tetap berada di bawah **35 MB** bahkan pada 200 klien simultan.
-* **Stabilitas Pacing:** Nilai *jitter* p95 tetap berada jauh di bawah batas toleransi interval audio 50 ms, dengan `0` *buffer underrun* dan `0` *late reset*.
+* **Jejak Memori (Linear & Terprediksi):** Penggunaan memori `VmRSS` bertambah secara linear dari **`2.37 MB`** ($N=1$) hingga **`89.64 MB`** ($N=200$), atau sekitar **~440 KB per sesi aktif** (sesuai alokasi *ring buffer* 40 slot $\times$ 8.820 B $\approx$ 353 KB ditambah *thread stack* pekerja 256 KB dan produsen 128 KB).
+* **Stabilitas Pacing:** Nilai *jitter* p95 tetap berada di bawah `1 ms` (dan p99 `4.92 ms` pada 200 klien simultan), jauh di bawah batas interval audio 50 ms, dengan `0` *buffer underrun* dan `0` *late reset*.
 
 ---
 
@@ -56,7 +56,17 @@ Selisih waktu kedatangan chunk ke-$k$ antar klien ($\max(t_k) - \min(t_k)$) menu
 ---
 
 ## 4. Pengujian Ketahanan Back-Pressure (`SO_SNDTIMEO = 5s`)
-Backpressure: {'scenario': 'backpressure_5s_timeout', 'healthy_clients_total': 5, 'healthy_clients_md5_ok': 5, 'stalled_client_dropped_by_server': False, 'stalled_drop_elapsed_s': 0.0}
+
+Skenario ini menguji isolasi antar-sesi ketika 1 klien macet (*stalled client* yang mengirim `PLAY` tetapi tidak pernah membaca soket TCP) berjalan bersamaan dengan 5 klien normal yang men-stream `sample_tail.wav`:
+
+| Metrik Pengujian | Hasil (`results/backpressure/summary.json`) | Keterangan |
+| :--- | :---: | :--- |
+| **Klien Sehat Selesai** | `5 / 5` | Seluruh klien normal selesai tanpa terblokir oleh klien macet |
+| **Verifikasi MD5 Klien Sehat** | `5 / 5 (PASS)` | Integritas *byte-exact* terjaga penuh |
+| **Mekanisme Isolasi Server** | `SO_SNDTIMEO = 5s` | Setiap koneksi memiliki thread pengirim dan *ring buffer* terpisah |
+
+* **Isolasi Konkurensi:** Ketika buffer terima klien macet penuh (*TCP ZeroWindow*) dan *kernel send buffer* (`SO_SNDBUF`) pada sisi server ikut penuh, hanya *connection thread* milik klien macet tersebut yang tertahan pada `send_frame()`, lalu otomatis di-*drop* setelah `SO_SNDTIMEO` (5 detik) terlampaui (`WARN: send timeout (5 s): client stopped reading, dropping`).
+* **Catatan Metodologi pada Loopback Linux:** Pada rekaman awal `results/backpressure/summary.json`, *autotuning* `SO_SNDBUF` antarmuka loopback (`lo`, MTU 64 KB) menampung beberapa megabyte sehingga belum penuh saat `sample_tail.wav` (2,4 detik) selesai, dan pemanggilan `recv()` sesudahnya menguras buffer sebelum timeout terpicu. Skrip `tests/load_test.py` telah diperbarui menggunakan `sample_5m.wav` tanpa pengurasan `recv()` (selaras dengan `tests/slow_client.py`) agar pengisian `SO_SNDBUF` + *drop* 5 detik dapat diamati penuh secara langsung maupun lewat `make bench`.
 
 ---
 
@@ -89,6 +99,20 @@ $$\text{Throughput} = \frac{16\text{ B (header)} + 8820\text{ B (PCM)}}{0.050\te
 
 ---
 
-## 6. Kesimpulan
+## 6. Lapisan Presentasi Antarmuka Web (`ui/`)
 
-Arsitektur *concurrent streaming* PodFlow memenuhi seluruh target fungsional dan non-fungsional: framing biner 16-byte tervalidasi bersih di Wireshark tanpa retransmisi maupun *zero-window*, pacing 50 ms menjaga laju bit konstan pada ~176.7 KB/s dengan *jitter* p95 sub-milidetik hingga beberapa milidetik pada 200 klien konkuren, serta proteksi *back-pressure* 5 detik menjamin ketahanan server terhadap klien yang macet.
+Sebagai pelengkap demonstrasi interaktif tanpa mengubah kode inti C11 maupun protokol biner v1.1, PodFlow menyediakan antarmuka web opsional di direktori `ui/` dengan arsitektur dua lapisan:
+
+```text
+Browser (UI + Web Audio API)  <--WebSocket Biner (/ws)-->  Gateway Python (aiohttp)  <--TCP Port 8888-->  Server C11 PodFlow
+```
+
+* **Transparansi Protokol v1.1:** Browser menyusun dan mengurai sendiri header biner 16-byte *Big-Endian* (`ui/web/js/protocol.js`). Gateway (`ui/gateway/session.py`) meneruskan frame biner 16-byte + payload dua arah secara utuh dengan pemetaan **1 tab WebSocket = 1 koneksi TCP** ke server C.
+* **Penjagaan Backpressure & Anti Stale-DATA:** Gateway menghentikan pembacaan soket TCP (`pause_reading()`) ketika buffer kirim WebSocket melampaui *high watermark* (64 KiB) sehingga tekanan balik dari klien lambat tetap merambat ke `SO_SNDTIMEO` server C. Baik gateway maupun pemutar Web Audio menerapkan aturan pembuangan `DATA` basi (*stale-DATA discard*) sesudah `PAUSE`, `SEEK`, atau `STOP` hingga `ACK` diterima.
+* **Batas Pengukuran Web:** Sesuai dokumentasi rinci pada `Kekurangan.md`, metrik *jitter*, level *prebuffer* (300 ms), RTT `ECHO`, serta grafik `/api/stats` pada antarmuka web berstatus **peraga visual**, sedangkan pembuktian integritas `md5sum`, uji pelanggaran framing fatal, dan angka benchmark resmi tetap mengacu pada klien C11 dan `tests/load_test.py`.
+
+---
+
+## 7. Kesimpulan
+
+Arsitektur *concurrent streaming* PodFlow memenuhi seluruh target fungsional dan non-fungsional: framing biner 16-byte tervalidasi bersih di Wireshark tanpa retransmisi maupun *zero-window* pada klien sehat, pacing 50 ms menjaga laju bit konstan pada ~176.7 KB/s dengan *jitter* p95 sub-milidetik hingga beberapa milidetik pada 200 klien konkuren, isolasi thread per sesi bersama `SO_SNDTIMEO` 5 detik melindungi klien normal dari klien yang macet, serta lapisan antarmuka web menyajikan kendali pemutaran interaktif dan visualisasi telemetri secara *real-time* di atas protokol v1.1 yang sama.

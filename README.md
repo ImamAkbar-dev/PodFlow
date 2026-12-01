@@ -39,4 +39,26 @@ podflow/
 ├── tests/                          # Automated bash & Python verification/benchmark suites
 ├── captures/                       # tcpdump & Wireshark inspection guides
 ├── results/                        # Benchmark CSVs and matplotlib PNG plots
-└── docs/                           # Protocol spec, load-test/Wireshark report, demo script
+├── docs/                           # Protocol spec, load-test/Wireshark report, demo script
+├── ui/                             # Optional Web Audio player + Python WS<->TCP gateway
+└── Kekurangan.md                   # Architectural & measurement boundaries of the Web UI
+```
+
+---
+
+## 🚀 Quickstart (Linux / WSL2)
+
+```bash
+# 1. Build C11 server & client and generate reference WAV files
+make
+bash media/generate_wav.sh
+
+# 2. Run the automated verification suite (unit + framing + MD5 + FSM + load)
+make check
+
+# 3. Launch the interactive Web UI + C server demo (http://localhost:8080)
+make -C ui deps
+make -C ui ui
+```
+
+See `docs/protocol_spec.md` for the v1.1 wire specification, `docs/report_loadtest_wireshark.md` for multi-client load benchmarks ($N = 1 \dots 200$) and Wireshark packet captures, and `docs/demo_script.md` for the 5-minute presentation walkthrough.

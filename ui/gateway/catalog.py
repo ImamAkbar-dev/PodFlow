@@ -29,21 +29,32 @@ from typing import Any
 
 try:
     from . import protocol
+    from .protocol import (
+        DEFAULT_PORT,
+        MSG_ACK,
+        MSG_ERROR,
+        MSG_HELLO,
+        MSG_LIST,
+        MSG_WELCOME,
+        PCM_CHUNK_SIZE,
+        WAV_HEADER_SIZE,
+        pack_frame,
+        recv_frame,
+    )
 except ImportError:  # pragma: no cover
     import protocol  # type: ignore[no-redef]
-
-from .protocol import (
-    DEFAULT_PORT,
-    MSG_ACK,
-    MSG_ERROR,
-    MSG_HELLO,
-    MSG_LIST,
-    MSG_WELCOME,
-    PCM_CHUNK_SIZE,
-    WAV_HEADER_SIZE,
-    pack_frame,
-    recv_frame,
-)
+    from protocol import (  # type: ignore[no-redef]
+        DEFAULT_PORT,
+        MSG_ACK,
+        MSG_ERROR,
+        MSG_HELLO,
+        MSG_LIST,
+        MSG_WELCOME,
+        PCM_CHUNK_SIZE,
+        WAV_HEADER_SIZE,
+        pack_frame,
+        recv_frame,
+    )
 
 CHUNKS_PER_SECOND = 20
 BYTES_PER_SECOND = PCM_CHUNK_SIZE * CHUNKS_PER_SECOND  # 176,400 B/s

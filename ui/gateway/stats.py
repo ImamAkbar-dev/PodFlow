@@ -15,8 +15,8 @@ from contextlib import contextmanager
 CSV_FIELDS = ("t_s", "clients", "streaming", "chunks_sent",
               "underruns", "late_resets", "max_lateness_us")
 
-_CLK_TCK = os.sysconf("SC_CLK_TCK")
-_PAGE = os.sysconf("SC_PAGE_SIZE")
+_CLK_TCK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
+_PAGE = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
 
 
 def read_last_csv_row(path):

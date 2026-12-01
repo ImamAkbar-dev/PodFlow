@@ -1,0 +1,10 @@
+services:
+  podflow-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: podflow-server
+    ports:
+      - "8888:8888"
+    command: ["./server", "8888"]
+    restart: unless-stopped

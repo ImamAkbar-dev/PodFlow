@@ -262,18 +262,40 @@ def run_n_clients_scenario(n_clients, wav_name, port, results_root):
 def run_backpressure_scenario(port, results_root):
     """
     Demonstrate back-pressure & 5s SO_SNDTIMEO drop:
-    1 stalled client connects, requests sample_30s.wav, and NEVER reads from socket.
+    1 stalled client connects, requests sample_5m.wav, and NEVER reads from socket
+    so TCP receive/send buffers fill up and trigger the server's 5s SO_SNDTIMEO.
     Meanwhile 5 normal clients stream sample_tail.wav concurrently without degradation.
     """
     out_dir = os.path.join(results_root, "backpressure")
     os.makedirs(out_dir, exist_ok=True)
     summary_json = os.path.join(out_dir, "summary.json")
 
+    if not os.path.isfile(os.path.join("media", "sample_5m.wav")):
+        subprocess.run(["bash", "./media/generate_wav.sh"], check=True)
+
     print(f"[*] Starting BACK-PRESSURE test on port {port}...", flush=True)
 
     srv_proc = subprocess.Popen(
-        ["./server", str(port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        ["./server", str(port)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
     )
+    drop_event = threading.Event()
+    drop_timestamp = [0.0]
+
+    def _watch_server_stdout():
+        if srv_proc.stdout is None:
+            return
+        for line in srv_proc.stdout:
+            if "send timeout" in line or "stopped reading, dropping" in line:
+                drop_timestamp[0] = time.monotonic()
+                drop_event.set()
+
+    watcher = threading.Thread(target=_watch_server_stdout, daemon=True)
+    watcher.start()
+
     try:
         if not wait_port_ready("127.0.0.1", port):
             raise RuntimeError("Server failed to start for backpressure test")
@@ -284,7 +306,7 @@ def run_backpressure_scenario(port, results_root):
 
         hello_pay = b"stalled-client"
         hello_hdr = struct.pack("!HBBIII", 0x5753, 1, 0x01, 0, len(hello_pay), 0)
-        play_pay = b"sample_30s.wav"
+        play_pay = b"sample_5m.wav"
         play_hdr = struct.pack("!HBBIII", 0x5753, 1, 0x04, 1, len(play_pay), 0)
         stalled_sock.sendall(hello_hdr + hello_pay + play_hdr + play_pay)
 
@@ -309,18 +331,10 @@ def run_backpressure_scenario(port, results_root):
                 if p.wait(timeout=15) == 0 and md5_file(out_w) == orig_md5:
                     healthy_ok += 1
 
-        stalled_dropped = False
-        drop_elapsed_s = 0.0
-        stalled_sock.settimeout(15.0)
+        # Keep stalled_sock completely unread while waiting for kernel SNDBUF fill + 5s SO_SNDTIMEO
         try:
-            while True:
-                data = stalled_sock.recv(65536)
-                if not data:
-                    stalled_dropped = True
-                    drop_elapsed_s = time.monotonic() - t_stall_start
-                    break
-        except socket.timeout:
-            stalled_dropped = False
+            stalled_dropped = drop_event.wait(timeout=45.0)
+            drop_elapsed_s = (drop_timestamp[0] - t_stall_start) if stalled_dropped else 0.0
         finally:
             stalled_sock.close()
 

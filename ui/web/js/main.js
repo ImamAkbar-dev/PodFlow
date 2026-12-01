@@ -1,6 +1,7 @@
 import { CHUNKS_PER_SEC, ERR_CODE, MSG_TYPE } from "./protocol.js";
 import { PodFlowWsClient } from "./ws_client.js";
 import { PLAYER_STATE, WebAudioStreamPlayer } from "./player.js";
+import { initCharts, pushBufferLevel } from "./charts.js";
 
 const el = {
     wsBadge: document.getElementById("ws-badge"),
@@ -12,6 +13,7 @@ const el = {
     searchInput: document.getElementById("search-input"),
     episodeList: document.getElementById("episode-list"),
     btnRefreshCatalog: document.getElementById("btn-refresh-catalog"),
+    chartsContainer: document.getElementById("charts-container"),
     activeTrackName: document.getElementById("active-track-name"),
     pbTrackTitle: document.getElementById("pb-track-title"),
     coverArtBox: document.getElementById("cover-art-box"),
@@ -31,13 +33,20 @@ const el = {
 
 let catalogFiles = [];
 let selectedEpisode = null;
+let activeEpisode = null;
+let pendingPlayEpisode = null;
 let wsConnected = false;
 let isDraggingSlider = false;
 let pingSentAt = 0;
 let retryCount = 0;
 
 const player = new WebAudioStreamPlayer({
-    onStateChange: updateControlStates,
+    onStateChange: (state) => {
+        if (state === PLAYER_STATE.IDLE && !pendingPlayEpisode) {
+            activeEpisode = null;
+        }
+        updateControlStates(state);
+    },
     onProgress: ({ currentChunk, totalChunks, currentSec, totalSec }) => {
         el.timeCurrent.textContent = formatTime(currentSec);
         el.timeTotal.textContent = formatTime(totalSec);
@@ -53,6 +62,7 @@ const player = new WebAudioStreamPlayer({
     onMetrics: ({ bufferMs, jitterMs }) => {
         el.metricBuffer.textContent = `${bufferMs} ms`;
         el.metricJitter.textContent = `${jitterMs.toFixed(2)} ms`;
+        pushBufferLevel(bufferMs);
     }
 });
 
@@ -67,6 +77,8 @@ const client = new PodFlowWsClient({
     },
     onClose: (code, reason) => {
         wsConnected = false;
+        activeEpisode = null;
+        pendingPlayEpisode = null;
         el.wsBadge.textContent = "WS: Disconnected";
         el.wsBadge.className = "pill-badge badge-offline";
         player.stop();
@@ -82,6 +94,11 @@ const client = new PodFlowWsClient({
                 break;
             case MSG_TYPE.ACK:
                 player.handleAck(frame.param);
+                if (pendingPlayEpisode && player.state === PLAYER_STATE.IDLE) {
+                    const nextEp = pendingPlayEpisode;
+                    pendingPlayEpisode = null;
+                    startEpisodePlayback(nextEp);
+                }
                 break;
             case MSG_TYPE.DATA:
                 player.handleDataFrame(frame);
@@ -99,9 +116,17 @@ const client = new PodFlowWsClient({
             case MSG_TYPE.ERROR: {
                 const detail = frame.textPayload();
                 const isBusy = frame.param === ERR_CODE.SERVER_BUSY;
+                pendingPlayEpisode = null;
                 showError(`Server ERROR ${frame.param}: ${detail}`, isBusy);
-                if (frame.param === ERR_CODE.FILE_NOT_FOUND || isBusy) {
+                if (
+                    frame.param === ERR_CODE.FILE_NOT_FOUND ||
+                    frame.param === ERR_CODE.INVALID_WAV ||
+                    frame.param === ERR_CODE.INTERNAL_SERVER ||
+                    isBusy
+                ) {
                     player.stop();
+                } else if (frame.param === ERR_CODE.INVALID_STATE) {
+                    player.revertFailedCommand();
                 } else {
                     player.awaitingAck = false;
                 }
@@ -134,12 +159,25 @@ function updateControlStates(state) {
 
     const hasTrack = selectedEpisode !== null;
     const isPlaying = state === PLAYER_STATE.PLAYING;
+    const isSameAsActive =
+        activeEpisode !== null &&
+        selectedEpisode !== null &&
+        activeEpisode.name === selectedEpisode.name;
+    const showPauseMain = isPlaying && (!hasTrack || isSameAsActive);
 
     el.btnPing.disabled = !wsConnected;
-    el.btnPlay.style.display = isPlaying ? "none" : "flex";
-    el.btnPause.style.display = isPlaying ? "flex" : "none";
+    el.btnPlay.style.display = showPauseMain ? "none" : "flex";
+    el.btnPause.style.display = showPauseMain ? "flex" : "none";
 
-    el.btnPlay.disabled = !wsConnected || !hasTrack || isPlaying;
+    if (state === PLAYER_STATE.PAUSED && isSameAsActive) {
+        el.btnPlay.title = "Resume (Lanjutkan)";
+    } else if (state !== PLAYER_STATE.IDLE && hasTrack && !isSameAsActive) {
+        el.btnPlay.title = `Ganti & Putar ${selectedEpisode.name}`;
+    } else {
+        el.btnPlay.title = "Play";
+    }
+
+    el.btnPlay.disabled = !wsConnected || !hasTrack || showPauseMain;
     el.btnPause.disabled = !wsConnected || !isPlaying;
     el.btnResume.disabled = !wsConnected || state !== PLAYER_STATE.PAUSED;
     el.btnStop.disabled = !wsConnected || state === PLAYER_STATE.IDLE;
@@ -182,8 +220,10 @@ function renderCatalog() {
         `;
         li.onclick = () => {
             selectedEpisode = ep;
-            el.activeTrackName.textContent = ep.name;
-            el.pbTrackTitle.textContent = ep.name;
+            if (player.state === PLAYER_STATE.IDLE) {
+                el.activeTrackName.textContent = ep.name;
+                el.pbTrackTitle.textContent = ep.name;
+            }
             renderCatalog();
             updateControlStates(player.state);
         };
@@ -191,13 +231,45 @@ function renderCatalog() {
     });
 }
 
+function startEpisodePlayback(ep) {
+    activeEpisode = ep;
+    selectedEpisode = ep;
+    el.activeTrackName.textContent = ep.name;
+    el.pbTrackTitle.textContent = ep.name;
+    renderCatalog();
+    player.startNewTrack(ep.total_chunks || 0);
+    client.play(ep.name);
+}
+
 el.searchInput.oninput = renderCatalog;
 
 el.btnPlay.onclick = () => {
-    if (!selectedEpisode) return;
+    if (!selectedEpisode || !wsConnected) return;
     hideError();
-    player.startNewTrack(selectedEpisode.total_chunks || 0);
-    client.play(selectedEpisode.name);
+
+    // Jika sedang PAUSED pada episode yang sama, tombol bulat Play berfungsi sebagai Resume
+    if (
+        player.state === PLAYER_STATE.PAUSED &&
+        activeEpisode &&
+        activeEpisode.name === selectedEpisode.name
+    ) {
+        player.ensureContext();
+        player.markAwaitingAck(PLAYER_STATE.PLAYING);
+        client.resume();
+        return;
+    }
+
+    // Jika sedang memutar/jeda episode lain, hentikan bersih dulu (STOP -> tunggu ACK -> PLAY)
+    if (player.state !== PLAYER_STATE.IDLE) {
+        player.ensureContext();
+        pendingPlayEpisode = selectedEpisode;
+        player.markAwaitingAck(PLAYER_STATE.IDLE);
+        client.stop();
+        player.stop();
+        return;
+    }
+
+    startEpisodePlayback(selectedEpisode);
 };
 
 el.btnPause.onclick = () => {
@@ -212,6 +284,8 @@ el.btnResume.onclick = () => {
 };
 
 el.btnStop.onclick = () => {
+    pendingPlayEpisode = null;
+    activeEpisode = null;
     player.markAwaitingAck(PLAYER_STATE.IDLE);
     client.stop();
     player.stop();
@@ -261,5 +335,8 @@ window.addEventListener("beforeunload", () => {
 });
 
 updateControlStates(PLAYER_STATE.IDLE);
+if (el.chartsContainer) {
+    initCharts(el.chartsContainer);
+}
 loadCatalog();
 client.connect();
