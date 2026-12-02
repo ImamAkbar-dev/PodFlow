@@ -129,7 +129,7 @@ body {
 /* 3-COLUMN WORKSPACE */
 .workspace {
     display: grid;
-    grid-template-columns: 280px 1fr 300px;
+    grid-template-columns: 280px 1fr;
     gap: 8px;
     flex: 1;
     min-height: 0;
@@ -137,7 +137,6 @@ body {
 
 @media (max-width: 1024px) {
     .workspace { grid-template-columns: 240px 1fr; }
-    .right-now-playing { display: none; }
 }
 
 .panel {
@@ -219,8 +218,30 @@ body {
 
 /* CENTER FEED */
 .center-feed {
-    background: linear-gradient(180deg, #1e3226 0%, var(--bg-panel) 240px);
-    gap: 20px;
+    background: linear-gradient(180deg, #1e3226 0%, var(--bg-panel) 70%);
+    align-items: center;
+    justify-content: center;
+    transition: background 0.4s;
+}
+.center-feed.is-paused {
+    background: linear-gradient(180deg, #5c4a0a 0%, #2b2205 45%, var(--bg-panel) 85%);
+}
+
+.now-playing-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    width: 100%;
+    max-width: 380px;
+    text-align: center;
+}
+.now-playing-center .cover-box { max-height: none; }
+.np-meta { min-width: 0; width: 100%; }
+.np-meta h1 {
+    font-size: 1.8rem; font-weight: 900; margin: 4px 0 0;
+    overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 
 .hero-banner {
@@ -243,7 +264,12 @@ body {
     flex-shrink: 0;
 }
 .hero-tag { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; color: var(--spotify-green); }
-.hero-meta h1 { font-size: 1.8rem; font-weight: 900; margin: 2px 0; }
+.hero-meta { min-width: 0; }
+.hero-meta h1 {
+    font-size: 1.8rem; font-weight: 900; margin: 2px 0;
+    overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .hero-meta p { font-size: 0.85rem; color: var(--text-secondary); }
 
 .section-title-row {
@@ -387,4 +413,86 @@ body {
     border: 1px solid var(--border-subtle);
     padding: 3px 8px;
     border-radius: 4px;
+}
+
+/* ===== RESPONSIF (HP & tablet kecil) ===== */
+@media (max-width: 768px) {
+    html, body { height: 100%; }
+    body { height: 100dvh; }
+
+    .spotify-shell {
+        height: 100dvh;
+        padding: 6px;
+        gap: 6px;
+    }
+
+    /* Top bar: logo kiri, pencarian mengisi sisanya */
+    .top-bar {
+        height: auto;
+        gap: 10px;
+        padding: 4px 6px;
+    }
+    .logo-dot { width: 22px; height: 22px; }
+    .brand-title { font-size: 1rem; }
+    .search-pill {
+        flex: 1;
+        width: auto;
+        max-width: none;
+        padding: 6px 12px;
+    }
+
+    /* Workspace: 1 kolom. Pemutar di atas, daftar episode di bawah (scroll) */
+    .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+    .center-feed {
+        order: 1;
+        padding: 14px 16px;
+        overflow: visible;
+    }
+    .left-sidebar {
+        order: 2;
+        padding: 12px;
+        min-height: 0;
+    }
+
+    .now-playing-center { gap: 12px; max-width: 100%; }
+    .now-playing-center .cover-box {
+        width: min(46vw, 190px);
+        max-height: none;
+    }
+    .cover-wave { font-size: 2.2rem; }
+    .np-meta h1 { font-size: 1.2rem; -webkit-line-clamp: 2; }
+
+    /* Player bar: judul di atas, kontrol di bawah */
+    .player-bar {
+        height: auto;
+        grid-template-columns: 1fr;
+        gap: 6px;
+        padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    }
+    .pb-left { gap: 10px; min-width: 0; }
+    .mini-thumb { width: 40px; height: 40px; }
+    .mini-info { min-width: 0; }
+    .mini-title {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .pb-right { display: none; }
+    .progress-wrapper { max-width: none; gap: 8px; }
+    .time-label { min-width: 40px; }
+
+    /* Target sentuh lebih besar */
+    .ctrl-btn-main { width: 42px; height: 42px; }
+    .ctrl-btn { font-size: 1.2rem; padding: 6px 12px; }
+    .episode-item { padding: 10px 8px; }
+    #seek-slider { height: 24px; }
+}
+
+/* HP layar sangat sempit */
+@media (max-width: 380px) {
+    .now-playing-center .cover-box { width: 38vw; }
+    .np-meta h1 { font-size: 1.05rem; }
 }

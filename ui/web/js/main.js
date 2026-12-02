@@ -4,8 +4,7 @@ import { PLAYER_STATE, WebAudioStreamPlayer } from "./player.js";
 import { initCharts, pushBufferLevel } from "./charts.js";
 
 const el = {
-    wsBadge: document.getElementById("ws-badge"),
-    fsmBadge: document.getElementById("fsm-badge"),
+    centerFeed: document.querySelector(".center-feed"),
     errorBanner: document.getElementById("error-banner"),
     errorText: document.getElementById("error-text"),
     btnRetry: document.getElementById("btn-retry"),
@@ -14,7 +13,8 @@ const el = {
     episodeList: document.getElementById("episode-list"),
     btnRefreshCatalog: document.getElementById("btn-refresh-catalog"),
     chartsContainer: document.getElementById("charts-container"),
-    activeTrackName: document.getElementById("active-track-name"),
+    heroTag: document.getElementById("hero-tag"),
+    heroTitle: document.getElementById("hero-title"),
     pbTrackTitle: document.getElementById("pb-track-title"),
     coverArtBox: document.getElementById("cover-art-box"),
     timeCurrent: document.getElementById("time-current"),
@@ -23,12 +23,8 @@ const el = {
     seekSlider: document.getElementById("seek-slider"),
     btnPlay: document.getElementById("btn-play"),
     btnPause: document.getElementById("btn-pause"),
-    btnResume: document.getElementById("btn-resume"),
-    btnStop: document.getElementById("btn-stop"),
-    btnPing: document.getElementById("btn-ping"),
-    metricBuffer: document.getElementById("metric-buffer"),
-    metricJitter: document.getElementById("metric-jitter"),
-    metricRtt: document.getElementById("metric-rtt")
+    btnNext: document.getElementById("btn-next"),
+    btnStop: document.getElementById("btn-stop")
 };
 
 let catalogFiles = [];
@@ -37,7 +33,6 @@ let activeEpisode = null;
 let pendingPlayEpisode = null;
 let wsConnected = false;
 let isDraggingSlider = false;
-let pingSentAt = 0;
 let retryCount = 0;
 
 const player = new WebAudioStreamPlayer({
@@ -59,9 +54,7 @@ const player = new WebAudioStreamPlayer({
             }
         }
     },
-    onMetrics: ({ bufferMs, jitterMs }) => {
-        el.metricBuffer.textContent = `${bufferMs} ms`;
-        el.metricJitter.textContent = `${jitterMs.toFixed(2)} ms`;
+    onMetrics: ({ bufferMs }) => {
         pushBufferLevel(bufferMs);
     }
 });
@@ -70,8 +63,6 @@ const client = new PodFlowWsClient({
     onOpen: () => {
         wsConnected = true;
         retryCount = 0;
-        el.wsBadge.textContent = "WS: Connected";
-        el.wsBadge.className = "pill-badge badge-online";
         hideError();
         updateControlStates(player.state);
     },
@@ -79,8 +70,6 @@ const client = new PodFlowWsClient({
         wsConnected = false;
         activeEpisode = null;
         pendingPlayEpisode = null;
-        el.wsBadge.textContent = "WS: Disconnected";
-        el.wsBadge.className = "pill-badge badge-offline";
         player.stop();
         updateControlStates(PLAYER_STATE.IDLE);
         if (code !== 1000) {
@@ -107,11 +96,6 @@ const client = new PodFlowWsClient({
                 player.handleEndFrame(frame.param);
                 break;
             case MSG_TYPE.ECHO:
-                if (pingSentAt > 0) {
-                    const rtt = (performance.now() - pingSentAt).toFixed(1);
-                    el.metricRtt.textContent = `${rtt} ms`;
-                    pingSentAt = 0;
-                }
                 break;
             case MSG_TYPE.ERROR: {
                 const detail = frame.textPayload();
@@ -152,9 +136,35 @@ function hideError() {
     el.errorBanner.classList.add("hidden");
 }
 
+function prettyName(name) {
+    return name.replace(/\.wav$/i, "").replace(/_/g, " ");
+}
+
+function getNextEpisode() {
+    const current = activeEpisode || selectedEpisode;
+    if (!current) return null;
+    const idx = catalogFiles.findIndex((e) => e.name === current.name);
+    return idx >= 0 && idx < catalogFiles.length - 1 ? catalogFiles[idx + 1] : null;
+}
+
+function updateHero(state) {
+    const ep = state !== PLAYER_STATE.IDLE && activeEpisode ? activeEpisode : selectedEpisode;
+    if (!ep) {
+        el.heroTag.textContent = "PODFLOW";
+        el.heroTitle.textContent = "Pilih episode di Koleksi";
+        return;
+    }
+    el.heroTag.textContent =
+        state === PLAYER_STATE.PLAYING ? "SEDANG DIPUTAR"
+        : state === PLAYER_STATE.PAUSED ? "DIJEDA"
+        : "EPISODE DIPILIH";
+    el.heroTitle.textContent = prettyName(ep.name);
+}
+
 function updateControlStates(state) {
-    el.fsmBadge.textContent = `STATE: ${state}`;
-    el.fsmBadge.className = `pill-badge badge-${state.toLowerCase()}`;
+    updateHero(state);
+    el.centerFeed.classList.toggle("is-paused", state === PLAYER_STATE.PAUSED);
+    el.centerFeed.classList.toggle("is-playing", state === PLAYER_STATE.PLAYING);
     el.coverArtBox.classList.toggle("is-playing", state === PLAYER_STATE.PLAYING);
 
     const hasTrack = selectedEpisode !== null;
@@ -165,7 +175,6 @@ function updateControlStates(state) {
         activeEpisode.name === selectedEpisode.name;
     const showPauseMain = isPlaying && (!hasTrack || isSameAsActive);
 
-    el.btnPing.disabled = !wsConnected;
     el.btnPlay.style.display = showPauseMain ? "none" : "flex";
     el.btnPause.style.display = showPauseMain ? "flex" : "none";
 
@@ -179,7 +188,7 @@ function updateControlStates(state) {
 
     el.btnPlay.disabled = !wsConnected || !hasTrack || showPauseMain;
     el.btnPause.disabled = !wsConnected || !isPlaying;
-    el.btnResume.disabled = !wsConnected || state !== PLAYER_STATE.PAUSED;
+    el.btnNext.disabled = !wsConnected || getNextEpisode() === null;
     el.btnStop.disabled = !wsConnected || state === PLAYER_STATE.IDLE;
     el.seekSlider.disabled = !wsConnected || state === PLAYER_STATE.IDLE || player.totalChunks <= 1;
 }
@@ -191,6 +200,7 @@ async function loadCatalog() {
         const data = await res.json();
         catalogFiles = data.files || [];
         renderCatalog();
+        updateControlStates(player.state);
     } catch (err) {
         el.episodeList.innerHTML = `<li class="empty-msg">Gagal memuat katalog (${err.message}).</li>`;
     }
@@ -221,7 +231,6 @@ function renderCatalog() {
         li.onclick = () => {
             selectedEpisode = ep;
             if (player.state === PLAYER_STATE.IDLE) {
-                el.activeTrackName.textContent = ep.name;
                 el.pbTrackTitle.textContent = ep.name;
             }
             renderCatalog();
@@ -234,9 +243,9 @@ function renderCatalog() {
 function startEpisodePlayback(ep) {
     activeEpisode = ep;
     selectedEpisode = ep;
-    el.activeTrackName.textContent = ep.name;
     el.pbTrackTitle.textContent = ep.name;
     renderCatalog();
+    updateHero(PLAYER_STATE.PLAYING);
     player.startNewTrack(ep.total_chunks || 0);
     client.play(ep.name);
 }
@@ -277,10 +286,13 @@ el.btnPause.onclick = () => {
     client.pause();
 };
 
-el.btnResume.onclick = () => {
-    player.ensureContext();
-    player.markAwaitingAck(PLAYER_STATE.PLAYING);
-    client.resume();
+// Episode berikutnya: pindah ke episode setelah yang sedang aktif lalu putar
+el.btnNext.onclick = () => {
+    const next = getNextEpisode();
+    if (!next || !wsConnected || player.awaitingAck) return;
+    selectedEpisode = next;
+    renderCatalog();
+    el.btnPlay.onclick();
 };
 
 el.btnStop.onclick = () => {
@@ -289,11 +301,6 @@ el.btnStop.onclick = () => {
     player.markAwaitingAck(PLAYER_STATE.IDLE);
     client.stop();
     player.stop();
-};
-
-el.btnPing.onclick = () => {
-    pingSentAt = performance.now();
-    client.echo(`ping-${Date.now()}`);
 };
 
 el.seekSlider.oninput = () => {

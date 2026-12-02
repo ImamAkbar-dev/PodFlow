@@ -17,12 +17,7 @@
 
             <div class="search-pill">
                 <span class="search-icon">&#128269;</span>
-                <input type="text" id="search-input" placeholder="Apa yang ingin kamu putar? (Filter episode...)" autocomplete="off">
-            </div>
-
-            <div class="top-status">
-                <span id="ws-badge" class="pill-badge badge-offline">WS: Disconnected</span>
-                <button id="btn-ping" class="btn-ghost" disabled title="Ukur latency ECHO">Ping (ECHO)</button>
+                <input type="text" id="search-input" placeholder="Apa yang ingin kamu putar?" autocomplete="off">
             </div>
         </header>
 
@@ -35,7 +30,7 @@
             </div>
         </div>
 
-        <!-- 3-COLUMN WORKSPACE -->
+        <!-- 2-COLUMN WORKSPACE -->
         <div class="workspace">
             <!-- KOLOM KIRI: KOLEKSI EPISODE -->
             <aside class="panel left-sidebar">
@@ -44,27 +39,27 @@
                     <button id="btn-refresh-catalog" class="btn-icon" title="Muat ulang katalog">&#8635;</button>
                 </div>
                 <div class="filter-chips">
-                    <span class="chip active">Podcast &amp; WAV</span>
-                    <span class="chip">PCM 44.1kHz</span>
+                    <span class="chip active">Semua</span>
                 </div>
                 <ul id="episode-list" class="episode-list">
                     <li class="empty-msg">Memuat daftar episode dari /api/catalog...</li>
                 </ul>
             </aside>
 
-            <!-- KOLOM TENGAH: MAIN FEED & TELEMETRI -->
+            <!-- KOLOM TENGAH: SEDANG DIPUTAR -->
             <main class="panel center-feed">
-                <div class="hero-banner">
-                    <div class="hero-art">
-                        <span>&#9835;</span>
+                <div class="now-playing-center">
+                    <div class="cover-box" id="cover-art-box">
+                        <span class="cover-wave">&#127911;</span>
+                        <span class="cover-sub">PCM STEREO 16-BIT</span>
                     </div>
-                    <div class="hero-meta">
-                        <span class="hero-tag">CONCURRENT CHUNKED STREAMING</span>
-                        <h1>PodFlow Audio Engine</h1>
-                        <p>Protokol Biner 16-Byte Big-Endian &bull; WebSocket &harr; TCP Port 8888</p>
+                    <div class="np-meta">
+                        <span id="hero-tag" class="hero-tag">PODFLOW</span>
+                        <h1 id="hero-title">Pilih episode di Koleksi</h1>
                     </div>
                 </div>
 
+                <!-- Panel telemetri disembunyikan. Untuk menampilkan lagi, keluarkan blok ini dari komentar:
                 <section class="section-block">
                     <div class="section-title-row">
                         <h3>Telemetri &amp; Statistik Server</h3>
@@ -72,42 +67,8 @@
                     </div>
                     <div id="charts-container" class="charts-panel"></div>
                 </section>
+                -->
             </main>
-
-            <!-- KOLOM KANAN: SEDANG DIPUTAR (NOW PLAYING) -->
-            <aside class="panel right-now-playing">
-                <div class="panel-header">
-                    <h2>Sedang Diputar</h2>
-                    <span id="fsm-badge" class="pill-badge badge-idle">STATE: IDLE</span>
-                </div>
-
-                <div class="cover-showcase">
-                    <div class="cover-box" id="cover-art-box">
-                        <span class="cover-wave">&#127911;</span>
-                        <span class="cover-sub">PCM STEREO 16-BIT</span>
-                    </div>
-                </div>
-
-                <div class="track-details">
-                    <h3 id="active-track-name" class="track-title-lg">Belum ada episode dipilih</h3>
-                    <p class="track-artist">PodFlow Streamer &bull; 50 ms Pacing (20 chunk/s)</p>
-                </div>
-
-                <div class="telemetry-cards">
-                    <div class="t-card">
-                        <span class="t-label">Jitter Buffer (Prebuffer)</span>
-                        <span id="metric-buffer" class="t-value">0 ms</span>
-                    </div>
-                    <div class="t-card">
-                        <span class="t-label">Jitter RFC 3550 (Peraga)</span>
-                        <span id="metric-jitter" class="t-value">0.00 ms</span>
-                    </div>
-                    <div class="t-card">
-                        <span class="t-label">Round-Trip Time (ECHO)</span>
-                        <span id="metric-rtt" class="t-value">- ms</span>
-                    </div>
-                </div>
-            </aside>
         </div>
 
         <!-- BOTTOM PLAYER BAR (ALA SPOTIFY) -->
@@ -127,7 +88,7 @@
                     <button id="btn-stop" class="ctrl-btn" disabled title="Stop (Hentikan)">&#9632;</button>
                     <button id="btn-play" class="ctrl-btn-main" disabled title="Play">&#9654;</button>
                     <button id="btn-pause" class="ctrl-btn-main" disabled title="Pause" style="display:none;">&#10074;&#10074;</button>
-                    <button id="btn-resume" class="ctrl-btn" disabled title="Resume (Lanjutkan)">&#9654;&#10074;</button>
+                    <button id="btn-next" class="ctrl-btn" disabled title="Episode berikutnya">&#9197;&#xFE0E;</button>
                 </div>
 
                 <div class="progress-wrapper">
@@ -138,9 +99,7 @@
             </div>
 
             <!-- Kanan: Info Teknis Stream -->
-            <div class="pb-right">
-                <span class="bitrate-badge">1411 kbps WAV</span>
-            </div>
+            <div class="pb-right"></div>
         </footer>
     </div>
 
