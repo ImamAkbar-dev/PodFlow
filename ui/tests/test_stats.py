@@ -69,7 +69,12 @@ class CollectorTest(unittest.TestCase):
 try:
     import aiohttp  # noqa: F401
     from aiohttp.test_utils import AioHTTPTestCase
-    import gateway as gw
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location(
+        "gateway_main",
+        os.path.join(os.path.dirname(__file__), "..", "gateway", "gateway.py"))
+    gw = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(gw)
 
     class ApiStatsTest(AioHTTPTestCase):
         async def get_application(self):
